@@ -22,13 +22,20 @@ needs the other to be redeployed.
 
 ## How things get in
 
-Two doors, and they authenticate differently.
+Three doors. The first and third use the secret, the second a sign-in.
 
 1. **The iOS Shortcut.** Share anything to it and it posts to the function with the header
    `x-mind-secret`. It has four branches — link, text, PDF, image — and it decides between them by
    inspecting what iOS actually handed it, which is not always what you would expect.
 2. **The browse page.** The `+` button writes a note; it posts to the same function with the
    signed-in user's token instead of the secret.
+3. **The Notes folder "Mind"**, added 29 Nov 2026 at Richard's request. `notes_watch.py` runs on
+   the Mac Mini every 5 minutes (launchd `com.richardpreston.mindnotes`, plist in this repo, log
+   `notes_watch.log`) and posts each new note as the text branch would — the note's text, plus its
+   first link as `url`. Its reason to exist: Notes' share sheet keeps a highlight together with the
+   page's address, which the Shortcut cannot. It needs `~/.mind_secret` on the Mini, and remembers
+   what it has sent in `~/.mind_notes_seen.json`; with that file missing it seeds instead of
+   sending. One-way, text and links only.
 
 The function checks the secret, or checks that the token belongs to `richardmpreston@me.com`, and
 refuses everything else. It runs with the service key, so it can write regardless of the row rules
@@ -226,5 +233,5 @@ pictures. **Ruled on 1 Sep 2026: they are not to be backfilled** — they stay a
 Do not offer it again.
 
 Deliberately not built: re-running Claude on every edit (tags would shift under you and each save
-would cost a call), a native app, and any second way to save things. One capture path is worth more
-than a complete set of metadata.
+would cost a call), and a native app. "Any second way to save things" was on this list until 29 Nov 2026, when
+Richard asked for the Notes folder; do not add a fourth without asking.
