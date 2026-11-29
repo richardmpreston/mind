@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405, headers: CORS });
   if (!await authorised(req)) return new Response("unauthorized", { status: 401, headers: CORS });
 
-  let body: { url?: string; text?: string; body_html?: string; image_base64?: string;
+  let body: { url?: string; text?: string; body_html?: string; image_base64?: string; hero_base64?: string;
     pdf_base64?: string; media_type?: string; embed_query?: string; reembed?: boolean;
     harmonise?: boolean; dry?: boolean;
     plan?: { merges: { to: string; from: string[]; why: string }[];
@@ -374,7 +374,13 @@ Deno.serve(async (req) => {
   } else if (body.url) {
     kind = "link";
     source_url = body.url;
-    heroP = ogImage(body.url);
+    // the Notes watcher sends the picture from Notes' own link preview: Notes
+    // fetched it on the phone, where Instagram and co. do not refuse the request
+    const given = body.hero_base64 ? decode64(body.hero_base64) : null;
+    const givenMt = given ? sniff(given) : null;
+    heroP = given && givenMt?.startsWith("image/")
+      ? Promise.resolve({ bytes: given, mt: givenMt })
+      : ogImage(body.url);
     const highlight = body.text && body.text.trim() && body.text.trim() !== body.url ? body.text.trim() : null;
     if (highlight) {
       rich = { body_html: "<blockquote>" + escHtml(highlight) + "</blockquote>", body_text: highlight };

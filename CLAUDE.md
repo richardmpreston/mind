@@ -35,7 +35,10 @@ Three doors. The first and third use the secret, the second a sign-in.
    first link as `url`. Its reason to exist: Notes' share sheet keeps a highlight together with the
    page's address, which the Shortcut cannot. It needs `~/.mind_secret` on the Mini, and remembers
    what it has sent in `~/.mind_notes_seen.json`; with that file missing it seeds instead of
-   sending. One-way, text and links only.
+   sending. One-way. Pictures: a link note sends its pasted picture, or Notes' own link-preview image (read from
+   `~/Library/Group Containers/group.com.apple.notes/Accounts/*/Previews/<attachment UUID>-*`), as
+   `hero_base64`, which the endpoint prefers to fetching og:image — Instagram refuses that fetch. A
+   note with no link sends its first pasted picture as an image capture.
 
 The function checks the secret, or checks that the token belongs to `richardmpreston@me.com`, and
 refuses everything else. It runs with the service key, so it can write regardless of the row rules
