@@ -48,6 +48,8 @@ below.
 `~/Desktop/Save To Mind v4.shortcut` on the iMac (1 Sep 2026, 45 actions; v3 was 19 Jul, 33 actions). The authoritative
 version is always a fresh iCloud link from Richard; a copy on disk may be out of date.
 
+**The Mini's Shortcuts database is readable through the shared volume** (`/Volumes/richardpreston/Library/Shortcuts/Shortcuts.sqlite`, table `ZSHORTCUTACTIONS`, a binary plist per shortcut), where the iMac's own is locked by macOS. That is how `~/.mind_secret` was filled on 29 Nov 2026, after two hand copies of the header came out wrong. Copy the file and its `-wal` first.
+
 **A shortcut CAN be read, via its iCloud link.** `https://www.icloud.com/shortcuts/api/records/<id>`
 returns a record carrying two assets: `signedShortcut` (an Apple Encrypted Archive, opaque) and
 `shortcut` — the **unsigned binary plist**, which `plistlib` reads directly. That gives the full action
