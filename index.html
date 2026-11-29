@@ -39,6 +39,8 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .count { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--muted); margin-right: 4px;
   background: none; border: none; cursor: pointer; min-height: 44px; padding: 0; }
 .count:hover { color: var(--accent); }
+#aiwarn { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  border-left: 3px solid currentColor; padding: 8px 12px; margin: 8px 0 0; }
 /* floating create button: bottom-right thumb zone, clear of the status-bar
    clutter that swallowed it in the header */
 #new { position: fixed; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 15;
@@ -206,6 +208,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
           </span>
         </span>
       </div>
+      <p id="aiwarn" role="status" hidden></p>
       <div class="searchbar">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.5-4.5"/></svg>
         <input id="q" type="search" placeholder="Search everything…" autocomplete="off" aria-label="Search">
@@ -356,6 +359,13 @@ async function loadChrome() {
   $("initial").textContent = ((u?.user?.email || "?")[0]).toUpperCase();
   const { count } = await supa.from("items").select("*", { count: "exact", head: true }).is("deleted_at", null);
   $("count").textContent = count === 1 ? "1 saved" : count + " saved";
+  // the function files a capture under "uncatalogued" when the Claude call fails
+  // (dead key, no credit) — say so loudly rather than let it go unnoticed for weeks
+  const { count: bad } = await supa.from("items").select("*", { count: "exact", head: true })
+    .is("deleted_at", null).eq("category", "uncatalogued");
+  $("aiwarn").hidden = !bad;
+  $("aiwarn").textContent = (bad === 1 ? "1 item wasn't" : bad + " items weren't") +
+    " catalogued — the AI call failed. Check the Anthropic key and credit.";
   // category pills retired — the categories were too coarse to filter by. The
   // field is still catalogued and still filters if `cat` is ever set again.
 }

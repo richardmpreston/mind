@@ -415,9 +415,14 @@ Deno.serve(async (req) => {
     meta = await catalogue(content);
   } catch (e) {
     console.error("claude call failed:", e);
+    // A dead key once failed silently for seven weeks. The category is what the
+    // browse page's warning banner counts; the summary says why, on the card.
+    // deno-lint-ignore no-explicit-any
+    const why = (e as any)?.error?.error?.message ?? String((e as Error)?.message ?? e);
     meta = {
       title: source_url ? new URL(source_url).hostname : (raw_text ?? "Saved item").slice(0, 80),
-      summary: "", tags: [], category: kind,
+      summary: "Not catalogued — the AI call failed: " + why.slice(0, 200),
+      tags: [], category: "uncatalogued",
     };
   }
 
