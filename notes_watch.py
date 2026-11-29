@@ -48,8 +48,11 @@ def log(*a):
 
 
 def main(dry):
-    out = subprocess.run(["osascript", "-l", "JavaScript", "-e", JXA],
-                         capture_output=True, text=True, timeout=60)
+    try:
+        out = subprocess.run(["osascript", "-l", "JavaScript", "-e", JXA],
+                             capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:   # Notes is waiting on a dialog on the Mini's screen
+        sys.exit(log("Notes did not answer in 60s - look at the Mini's screen"))
     if out.returncode:
         sys.exit(log("osascript failed:", out.stderr.strip()))
     notes = json.loads(out.stdout)
