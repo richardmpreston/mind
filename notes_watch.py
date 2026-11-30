@@ -16,8 +16,8 @@ One-way: a note edited after it was sent is not re-sent. Pictures: a link
 note sends its first pasted picture, or else Notes' own link-preview image,
 as the link's headline picture (hero_base64); a note with no link sends its
 first pasted picture as an image capture. Other attachments are not sent.
-The previews live in Notes' own files, so the first run that reads one asks,
-on the Mini's screen, for python3 to access another app's data.
+The previews live in Notes' own files, which need Full Disk Access for the Python
+app on the Mini (a launchd job gets no prompt; without it the log says so).
 
   notes_watch.py            the launchd run
   notes_watch.py --dry      show what would be sent, send nothing, record nothing
@@ -45,6 +45,11 @@ def preview(cid):
     """Notes' link-preview picture for an attachment, as base64, or None.
     Stored as Previews/<UUID>-1-<w>x<h>-0.png; the biggest file is the best."""
     uuid = re.sub(r"^cid:|@.*$", "", cid or "")
+    try:   # glob hides a refusal as "no files"; macOS refuses without Full Disk Access
+        os.listdir(f"{NOTES_STORE}/Accounts")
+    except PermissionError:
+        log("no access to Notes' files - give python3 Full Disk Access on the Mini; sent without picture")
+        return None
     files = glob.glob(f"{NOTES_STORE}/Accounts/*/Previews/{uuid}-*") if uuid else []
     if not files:
         return None
