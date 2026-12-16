@@ -12,7 +12,17 @@ This file plus the two source files is the description of record. There is no ot
 |---|---|---|---|
 | The page you look at | `index.html` | GitHub Pages, at `https://richardmpreston.github.io/mind/` | `git push` — Pages rebuilds in about 40 seconds |
 | The endpoint that saves things | `supabase/functions/mind/index.ts` | Supabase, project `bxfyqkqwyyqfxsibywtg`, function named `mind` | the curl command in that folder's README |
-| Everything that is stored | Postgres table `items` + storage bucket `mind` | the same Supabase project | changed by hand, through the Supabase MCP tools |
+| Everything that is stored | Postgres table `items` + storage bucket `mind` | the same Supabase project | changed by hand, through the Management API (see below) |
+
+**Access since Dec 2026: not the Supabase MCP.** The project moved to a second Supabase account
+(org "Self") to free a free-plan slot for HH_Test. Richard's main account is only a **Developer**
+there, deliberately — as Owner or Admin, Mind would count against his free projects again — and a
+Developer cannot authorise the MCP connector for an org, so every MCP call on this project is
+refused. Use the Management API with `MIND_SUPABASE_TOKEN` from `HHDeliverySummary/.env`, a token
+from the owning account limited to this project (database read/write, edge functions read/write,
+logs read): `POST https://api.supabase.com/v1/projects/bxfyqkqwyyqfxsibywtg/database/query` with
+`{"query": ...}` for SQL, and the same token for the deploy command in place of the keychain one.
+When it expires every call answers 401; ask Richard for a new one.
 
 The app icon is `icon.png` — a white closing quotation mark on near-black. iOS only picks up a
 changed icon when the app is removed from the Home Screen and re-added.
