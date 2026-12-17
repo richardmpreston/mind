@@ -323,7 +323,11 @@ async function semantic(q) {
   } catch { return []; }
 }
 
+// typing "nolan" fires a load for each pause; a slow earlier one ("nola", which
+// matches no words) could land last and overwrite the right answer
+let loadSeq = 0;
 async function load() {
+  const mine = ++loadSeq;
   const q = $("q").value.trim();
   if (tagF && q !== tagF) tagF = null;
   let sel = supa.from("items").select(COLS)
@@ -333,6 +337,7 @@ async function load() {
   else if (q) sel = sel.textSearch("search", q, { type: "websearch" });
   if (cat) sel = sel.eq("category", cat);
   const [{ data, error }, sem] = await Promise.all([sel, q && !tagF ? semantic(q) : []]);
+  if (mine !== loadSeq) return;
   if (error) { $("status").hidden = false; $("status").textContent = "Couldn't load — " + error.message; return; }
   const seen = new Set((data || []).map(i => i.id));
   const merged = (data || []).concat(sem.filter(i => !seen.has(i.id) && (!cat || i.category === cat)));

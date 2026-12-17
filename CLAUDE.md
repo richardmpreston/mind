@@ -148,7 +148,12 @@ was investigated exhaustively on 30 Jul 2026 and closed. Do not reopen it.
 | `embedding` | the meaning index, 384 numbers. Computed once, at capture only |
 
 Searching runs both indexes: keyword matches first, then meaning-matches appended below them, with
-duplicates removed. The meaning index is what finds a beef stew PDF from "what should I cook
+duplicates removed. Meaning-matches are cut off at a cosine distance of **0.19** (`match_items`,
+changed by hand 17 Dec 2026 from 0.85): measured on real searches, related entries sit at 0.12–0.18
+and unrelated ones from about 0.20, so 0.85 padded every search with 15 near-random items. Retune it
+the same way — embed a few queries, list distances — if a better model replaces gte-small.
+`load()` also drops any answer older than the latest keystroke (`loadSeq`): searching as you type,
+a slow "nola" used to land after "nolan" and replace it. The meaning index is what finds a beef stew PDF from "what should I cook
 tonight".
 
 **Editing a title or summary refreshes the keyword index but not the meaning index.** Postgres
