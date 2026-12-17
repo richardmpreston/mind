@@ -114,6 +114,26 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
   color: var(--muted); background: none; border: none; cursor: pointer; min-height: 44px; padding: 0; margin-bottom: 12px; }
 #back:hover { color: var(--accent); }
 #dimg { width: 100%; height: auto; display: block; margin-bottom: 16px; background: var(--faint); }
+
+/* tag map: size is how often a tag is used; tapping one lights the tags that
+   share an entry with it, so you can walk from tag to tag */
+#tagview { padding-top: calc(env(safe-area-inset-top) + 10px); }
+#tagview #tback { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); background: none; border: none; cursor: pointer; min-height: 44px; padding: 0; }
+#tagview #tback:hover { color: var(--accent); }
+#tinfo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); min-height: 44px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: env(safe-area-inset-top); }
+#tinfo button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--accent);
+  background: none; border: none; cursor: pointer; padding: 0; min-height: 44px; }
+#cloud { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  gap: 4px 14px; padding: 12px 0 40px; }
+#cloud button { font-family: var(--serif); line-height: 1.15; background: none; border: none; padding: 2px 0;
+  color: var(--text); cursor: pointer; min-height: 28px; transition: opacity .2s, color .2s; }
+#cloud button:hover { color: var(--accent); }
+#cloud.focus button { opacity: 0.18; }
+#cloud.focus button.near { opacity: 1; color: var(--body); }
+#cloud.focus button.on { opacity: 1; color: var(--accent); }
 #dtitle { font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.25; margin-bottom: 8px; }
 #dmeta { margin-bottom: 18px; }
 #dsummary { font-size: 15px; line-height: 1.6; color: var(--body); margin-bottom: 18px; }
@@ -195,7 +215,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
       <div class="top">
         <span class="logo">Mind</span>
         <span class="right">
-          <button class="count" id="count" title="Show everything"></button>
+          <button class="count" id="count" title="Browse tags"></button>
           <button id="new" aria-label="New note" title="New note">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -249,6 +269,12 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
       <span id="savemsg"></span>
       <button id="del">Delete</button>
     </div>
+  </div>
+
+  <div id="tagview" hidden>
+    <button id="tback">← All</button>
+    <div id="tinfo" role="status"></div>
+    <div id="cloud"></div>
   </div>
 </div>
 
@@ -411,7 +437,60 @@ async function showDetail(id) {
   $("editor").innerHTML = clean(data.body_html || "");
 }
 
+/* ---------- tag map ---------- */
+
+let tagIndex = null;   // tag -> Set of item ids, rebuilt each time the map opens
+
+async function showTags() {
+  $("gridview").hidden = true; $("detail").hidden = true; $("tagview").hidden = false;
+  window.scrollTo({ top: 0 });
+  const { data } = await supa.from("items").select("id,tags").is("deleted_at", null).limit(2000);
+  tagIndex = new Map();
+  for (const r of data || []) for (const t of r.tags || []) {
+    if (!tagIndex.has(t)) tagIndex.set(t, new Set());
+    tagIndex.get(t).add(r.id);
+  }
+  const tags = [...tagIndex.keys()].sort((a, b) => a.localeCompare(b));
+  const max = Math.max(1, ...[...tagIndex.values()].map(s => s.size));
+  // square root, so one 18-entry tag doesn't dwarf everything; 14px to 40px
+  const size = (n) => 14 + 26 * Math.sqrt((n - 1) / Math.max(1, max - 1));
+  $("cloud").innerHTML = tags.map(t => {
+    const n = tagIndex.get(t).size;
+    return '<button data-t="' + esc(t) + '" style="font-size:' + size(n).toFixed(1) + 'px" title="' +
+      n + (n === 1 ? " entry" : " entries") + '">' + esc(t) + "</button>";
+  }).join("");
+  $("cloud").classList.remove("focus");
+  $("tinfo").textContent = tags.length + " tags · tap one to see what it connects to";
+}
+
+function focusTag(t) {
+  const ids = tagIndex.get(t);
+  const near = new Set();
+  for (const [u, s] of tagIndex) if (u !== t && [...s].some(id => ids.has(id))) near.add(u);
+  $("cloud").classList.add("focus");
+  $("cloud").querySelectorAll("button").forEach(b => {
+    b.classList.toggle("on", b.dataset.t === t);
+    b.classList.toggle("near", near.has(b.dataset.t));
+    b.setAttribute("aria-pressed", b.dataset.t === t);
+  });
+  $("tinfo").innerHTML = esc(t) + " · " + near.size + " connected · " +
+    '<button id="topen">Show ' + ids.size + (ids.size === 1 ? " entry" : " entries") + " →</button>";
+  $("topen").onclick = () => openTag(t);
+}
+
+// same as tapping a tag on a card: search for it in the grid
+function openTag(t) { $("q").value = t; $("clr").hidden = false; location.hash = ""; }
+
+$("cloud").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) { showTags(); return; }               // tap the background to start again
+  if (b.classList.contains("on")) openTag(b.dataset.t);   // second tap opens it
+  else focusTag(b.dataset.t);
+};
+$("tback").onclick = () => { location.hash = ""; };
+
 function showGrid() {
+  $("tagview").hidden = true;
   $("detail").hidden = true; $("gridview").hidden = false;
   current = null;
   loadChrome(); load();
@@ -420,8 +499,9 @@ function showGrid() {
 function route() {
   const h = location.hash.slice(1);
   if (!h) showGrid();
-  else if (h === "new") showDetail(null);
-  else showDetail(h);
+  else if (h === "tags") showTags();
+  else if (h === "new") { $("tagview").hidden = true; showDetail(null); }
+  else { $("tagview").hidden = true; showDetail(h); }
 }
 window.addEventListener("hashchange", route);
 
@@ -641,14 +721,8 @@ $("q").addEventListener("input", () => {
 });
 $("clr").onclick = () => { $("q").value = ""; $("clr").hidden = true; $("q").focus(); load(); };
 
-// "N saved" doubles as show-everything: clears search and category filters
-$("count").onclick = () => {
-  $("q").value = ""; $("clr").hidden = true;
-  cat = null;
-  document.querySelectorAll(".cat").forEach(x => x.classList.remove("on"));
-  window.scrollTo({ top: 0 });
-  load();
-};
+// "N saved" opens the tag map. Clearing a search is the × in the search box.
+$("count").onclick = () => { location.hash = "tags"; };
 
 supa.auth.onAuthStateChange((_e, session) => {
   const in_ = !!session;
