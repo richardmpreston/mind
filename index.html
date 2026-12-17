@@ -290,6 +290,8 @@ const FN = SUPA + "/functions/v1/mind";
 const supa = createClient(SUPA, ANON);
 const $ = (id) => document.getElementById(id);
 let cat = null, t, current = null;
+// a tapped tag filters exactly; typing anything else in the box drops back to search
+let tagF = null;
 
 const esc = (s) => { const d = document.createElement("span"); d.textContent = s ?? ""; return d.innerHTML; };
 const clean = (html) => DOMPurify.sanitize(html, {
@@ -323,12 +325,14 @@ async function semantic(q) {
 
 async function load() {
   const q = $("q").value.trim();
+  if (tagF && q !== tagF) tagF = null;
   let sel = supa.from("items").select(COLS)
     .is("deleted_at", null)
     .order("created_at", { ascending: false }).limit(200);
-  if (q) sel = sel.textSearch("search", q, { type: "websearch" });
+  if (tagF) sel = sel.contains("tags", [tagF]);
+  else if (q) sel = sel.textSearch("search", q, { type: "websearch" });
   if (cat) sel = sel.eq("category", cat);
-  const [{ data, error }, sem] = await Promise.all([sel, q ? semantic(q) : []]);
+  const [{ data, error }, sem] = await Promise.all([sel, q && !tagF ? semantic(q) : []]);
   if (error) { $("status").hidden = false; $("status").textContent = "Couldn't load — " + error.message; return; }
   const seen = new Set((data || []).map(i => i.id));
   const merged = (data || []).concat(sem.filter(i => !seen.has(i.id) && (!cat || i.category === cat)));
@@ -369,7 +373,7 @@ function render(items) {
       '<div class="meta">' + when(i.created_at) + src + pen + "</div></div>";
   }).join("");
   document.querySelectorAll(".tag").forEach(b => b.onclick = (e) => {
-    e.stopPropagation(); $("q").value = b.dataset.t; load();
+    e.stopPropagation(); openTag(b.dataset.t);
   });
   document.querySelectorAll("#grid .press").forEach(el =>
     pressToEdit(el, el.dataset.f, () => rows.get(el.closest(".card").dataset.id)));
@@ -429,7 +433,7 @@ async function showDetail(id) {
   $("dsummary").hidden = !showSummary;
   $("dsummary").textContent = data.summary || "";
   $("dtags").innerHTML = (data.tags || []).map(x => '<button class="tag" data-t="' + esc(x) + '">' + esc(x) + "</button>").join("");
-  document.querySelectorAll("#dtags .tag").forEach(b => b.onclick = () => { location.hash = ""; $("q").value = b.dataset.t; load(); });
+  document.querySelectorAll("#dtags .tag").forEach(b => b.onclick = () => openTag(b.dataset.t));
   $("unquote").hidden = data.kind === "note" || !(data.body_html || data.body_text);
   $("elabel").hidden = data.kind === "note";
   $("elabel").textContent = "Your notes";
@@ -478,8 +482,13 @@ function focusTag(t) {
   $("topen").onclick = () => openTag(t);
 }
 
-// same as tapping a tag on a card: search for it in the grid
-function openTag(t) { $("q").value = t; $("clr").hidden = false; location.hash = ""; }
+// every tag tap lands here: the grid, showing exactly the entries carrying it.
+// Not the search box's own search, which appends meaning-matches below and so
+// turned "1 entry" into 15.
+function openTag(t) {
+  tagF = t; $("q").value = t; $("clr").hidden = false; window.scrollTo({ top: 0 });
+  if (location.hash) location.hash = ""; else load();
+}
 
 $("cloud").onclick = (e) => {
   const b = e.target.closest("button");
