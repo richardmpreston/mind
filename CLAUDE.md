@@ -185,6 +185,16 @@ long press on a link raises Safari's own menu, which cannot be added to.
 
 ## Tags
 
+**The tag map** (17 Dec 2026): tapping "N saved" opens `#tags`, every live tag in a cloud sized by
+use (square root, 14–40px). Tapping a tag lights the tags that share an entry with it and fades
+the rest, so you can walk from tag to tag; tapping it again, or "Show N entries", opens them.
+"N saved" used to clear the search; the × in the search box does that now.
+
+**Every tag tap filters exactly** (`openTag` → `tagF` → `contains("tags", …)`), on cards, on an
+item's page and in the map. Until 17 Dec 2026 a tag tap ran the search box's search, which
+appends meaning-matches, so a 1-entry tag showed 15. Typing anything else in the box drops the
+filter and searches as normal.
+
 At capture, Claude is shown every tag already in the library with a count of how many items use each,
 and told to reuse one where it genuinely fits and to coin a new one where it does not. This is what
 stops it inventing a synonym for a tag it already has.
@@ -238,8 +248,9 @@ There is no test framework and there should not be one. The pattern that has wor
   Testing a copy proves nothing — extract the real code.
 - Before redeploying the function from a copy you did not write yourself, check every prompt and
   comment in your copy appears verbatim in the deployed bundle.
-- Claude has no signed-in session in the browser, so anything requiring a live login has to be
-  verified by Richard.
+- Richard signed in to the page in the Claude app's built-in browser pane on 17 Dec 2026, so Claude
+  can check the live page with real data there. If that session has gone, ask him to sign in there
+  again with his password (an emailed link opens in his own browser, not the pane).
 
 ## Where it stands
 
