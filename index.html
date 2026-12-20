@@ -167,7 +167,9 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
   padding-top: 16px; border-top: 1px solid var(--faint); }
 #save { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--bg); background: var(--text); border: none; cursor: pointer; min-height: 44px; padding: 0 20px; }
-#save:hover { background: var(--accent); }
+#save:hover:enabled { background: var(--accent); }
+/* nothing changed yet: nothing to save */
+#save:disabled { opacity: .3; cursor: default; }
 #savemsg { font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em; color: var(--muted); flex: 1; }
 #del, #unquote { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--muted); background: none; border: none; cursor: pointer; min-height: 44px; padding: 0; }
@@ -409,6 +411,7 @@ async function loadChrome() {
 
 async function showDetail(id) {
   $("gridview").hidden = true; $("detail").hidden = false; $("savemsg").textContent = "";
+  $("save").disabled = true;   // until the editor's text changes (the input listener)
   if (!id) {
     current = { id: null, kind: "note" };
     $("dtitle").textContent = "New note";
@@ -588,6 +591,9 @@ document.querySelectorAll("#toolbar button").forEach(b => {
   };
 });
 
+// typing, pasting and the formatting buttons all fire input
+$("editor").addEventListener("input", () => { $("save").disabled = false; });
+
 $("editor").addEventListener("paste", async (e) => {
   const items = [...(e.clipboardData?.items || [])];
   const image = items.find(i => i.type.startsWith("image/"));
@@ -621,6 +627,7 @@ $("save").onclick = async () => {
     if (current.kind === "note") patch.raw_text = body_text;
     const { error } = await supa.from("items").update(patch).eq("id", current.id);
     $("savemsg").textContent = error ? "Couldn't save — " + error.message : "Saved";
+    if (!error) $("save").disabled = true;
   } else {
     if (!body_text) { $("savemsg").textContent = "Nothing to save"; return; }
     const { data: s } = await supa.auth.getSession();
