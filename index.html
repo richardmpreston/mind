@@ -444,6 +444,13 @@ async function showDetail(id) {
   $("elabel").textContent = "Your notes";
   $("del").hidden = false;
   $("editor").innerHTML = clean(data.body_html || "");
+  // the function replies before Claude has read a capture (the Shortcut opens it
+  // straight away), so look again until it has — for two minutes at most, and
+  // not while you are typing in it
+  if (data.summary === "Cataloguing…" && Date.now() - new Date(data.created_at) < 120000)
+    setTimeout(() => {
+      if (location.hash === "#" + id && !document.activeElement?.isContentEditable) showDetail(id);
+    }, 3000);
 }
 
 /* ---------- tag map ---------- */
@@ -620,7 +627,7 @@ $("save").onclick = async () => {
     const r = await fetch(FN, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + s.session.access_token },
-      body: JSON.stringify({ text: body_text, body_html }),
+      body: JSON.stringify({ text: body_text, body_html, wait: true }),
     });
     if (!r.ok) { $("savemsg").textContent = "Couldn't save — " + await r.text(); return; }
     const row = await r.json();

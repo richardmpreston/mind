@@ -125,6 +125,15 @@ which keeps its own sign-in separate from the Home Screen app.
 4. Copies the headline picture into the storage bucket, if one was found and it really is an image.
 5. Computes a search vector and inserts one row.
 
+**It replies before doing any of that** (20 Dec 2026, to make the Shortcut finish in about a
+second). Step 0 inserts the row with a stand-in title (the hostname, or the note's first 80
+characters), summary `Cataloguing…` and category `uncatalogued`, and answers with it. Steps 1–5
+then run under `EdgeRuntime.waitUntil` and update that row. So the Shortcut's notification shows
+the stand-in title, and the entry it opens re-fetches itself every 3s while its summary says
+`Cataloguing…` (for up to two minutes). A row whose background work died stays `uncatalogued` and
+the warning banner catches it; the banner can also flash while a save is in flight. The page's own
+`+` sends `wait: true` and gets the old behaviour: the reply carries Claude's title.
+
 If Claude fails, the row is still saved with the site's hostname as its title. **Capture never fails
 because the AI failed.** A paywalled page is saved from whatever teaser text exists.
 

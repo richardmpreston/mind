@@ -12,6 +12,10 @@ const OWNER = "richardmpreston@me.com";
 // where the browse page lives, so a capture can hand back a link to what it just
 // saved — the Shortcut's finishing popup uses it
 const APP = "https://richardmpreston.github.io/mind/";
+// the summary a row carries while Claude is still reading it; index.html
+// re-fetches an open entry while it says this
+const PENDING = "Cataloguing…";
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
 const supa = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
@@ -241,7 +245,7 @@ Deno.serve(async (req) => {
 
   let body: { url?: string; text?: string; body_html?: string; image_base64?: string; hero_base64?: string;
     pdf_base64?: string; media_type?: string; embed_query?: string; reembed?: boolean;
-    harmonise?: boolean; dry?: boolean;
+    harmonise?: boolean; dry?: boolean; wait?: boolean;
     plan?: { merges: { to: string; from: string[]; why: string }[];
              parents: { parent: string; children: string[]; why: string }[] } };
   try { body = await req.json(); } catch (e) {
@@ -348,13 +352,15 @@ Deno.serve(async (req) => {
   // a link's headline picture, fetched while Claude reads the page
   let heroP: Promise<{ bytes: Uint8Array; mt: string } | null> | null = null;
   const content: unknown[] = [];
+  // the slow part of getting ready, run after the reply: a PDF's upload, a link's page fetch
+  let prep = async () => {};
 
   if (body.pdf_base64) {
     kind = "pdf";
     const bytes = decode64(body.pdf_base64);
     if (!bytes) { console.error("bad base64, length:", (body.pdf_base64 ?? body.image_base64 ?? "").length); return new Response("bad base64", { status: 400, headers: CORS }); }
     if (bytes.length > 20 * 1024 * 1024) return new Response("pdf too large (20MB max)", { status: 413, headers: CORS });
-    storage_path = await store(bytes, "application/pdf");
+    prep = async () => { storage_path = await store(bytes, "application/pdf"); };
     raw_text = body.text ?? null;
     let b64 = "";
     for (let i = 0; i < bytes.length; i += 32768) b64 += String.fromCharCode(...bytes.subarray(i, i + 32768));
@@ -385,15 +391,18 @@ Deno.serve(async (req) => {
     if (highlight) {
       rich = { body_html: "<blockquote>" + escHtml(highlight) + "</blockquote>", body_text: highlight };
     }
+    raw_text = highlight;
+    const url = body.url;
+    prep = async () => {
     let page = "";
     try {
-      const r = await fetch("https://r.jina.ai/" + body.url, { signal: AbortSignal.timeout(20000) });
+      const r = await fetch("https://r.jina.ai/" + url, { signal: AbortSignal.timeout(20000) });
       if (r.ok) page = (await r.text()).slice(0, 20000);
     } catch (e) { console.error("jina fetch failed:", e); }
     raw_text = page ? page.slice(0, 5000) : highlight;
     content.push({
       type: "text",
-      text: `Catalogue this saved link.\nURL: ${body.url}\n` +
+      text: `Catalogue this saved link.\nURL: ${url}\n` +
         (highlight
           ? `The user highlighted this passage — it is the reason they saved the page. Weight the summary and tags towards it:\n\"${highlight}\"\n`
           : "") +
@@ -401,6 +410,7 @@ Deno.serve(async (req) => {
         "catalogue only the main item and ignore everything after it.\n" +
         `Page content (may be partial or a paywall teaser):\n${page || "(unavailable — catalogue from the URL alone)"}`,
     });
+    };
   } else if (body.text) {
     kind = "note";
     raw_text = body.text;
@@ -415,6 +425,19 @@ Deno.serve(async (req) => {
     return new Response("nothing to save", { status: 400, headers: CORS });
   }
 
+  // Reply first, catalogue after: the Shortcut used to sit through the page
+  // fetch, Claude and the embedding. The row goes in at once with a stand-in
+  // title and is filled in behind the reply. It is "uncatalogued" until then, so
+  // a row whose background work died stays flagged by the page's warning banner.
+  const fallbackTitle = () => source_url ? new URL(source_url).hostname : (raw_text ?? "Saved item").slice(0, 80);
+  const { data: row, error: insErr } = await supa.from("items")
+    .insert({ kind, source_url, raw_text, ...rich,
+      title: fallbackTitle(), summary: PENDING, tags: [], category: "uncatalogued" })
+    .select("id, title, summary, tags, category").single();
+  if (insErr) return new Response("db error: " + insErr.message, { status: 500, headers: CORS });
+
+  const finish = async () => {
+  await prep();
   // ponytail: capture never fails on AI errors — fall back to a bare titled row
   let meta;
   try {
@@ -426,7 +449,7 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const why = (e as any)?.error?.error?.message ?? String((e as Error)?.message ?? e);
     meta = {
-      title: source_url ? new URL(source_url).hostname : (raw_text ?? "Saved item").slice(0, 80),
+      title: fallbackTitle(),
       summary: "Not catalogued — the AI call failed: " + why.slice(0, 200),
       tags: [], category: "uncatalogued",
     };
@@ -448,8 +471,21 @@ Deno.serve(async (req) => {
   const embedding = await embed(embedText({ ...fields, ...rich, raw_text }));
 
   const { data, error } = await supa.from("items")
-    .insert({ kind, source_url, raw_text, storage_path, ...fields, ...rich, ...(embedding ? { embedding } : {}) })
-    .select("id, title, summary, tags, category").single();
-  if (error) return new Response("db error: " + error.message, { status: 500, headers: CORS });
-  return Response.json({ ...data, url: APP + "#" + data.id }, { status: 201, headers: CORS });
+    .update({ kind, raw_text, storage_path, ...fields, ...rich, ...(embedding ? { embedding } : {}) })
+    .eq("id", row.id).select("id, title, summary, tags, category").single();
+  if (error) throw error;
+  return data;
+  };
+
+  // the browse page's own + waits, so it can open the note with Claude's title
+  if (body.wait) {
+    try {
+      const data = await finish();
+      return Response.json({ ...data, url: APP + "#" + data.id }, { status: 201, headers: CORS });
+    } catch (e) {
+      return new Response("db error: " + String((e as Error)?.message ?? e), { status: 500, headers: CORS });
+    }
+  }
+  EdgeRuntime.waitUntil(finish().catch((e) => console.error("background catalogue failed:", e)));
+  return Response.json({ ...row, url: APP + "#" + row.id }, { status: 201, headers: CORS });
 });
