@@ -161,7 +161,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 #editor blockquote { margin: 12px 0; padding-left: 16px; border-left: 2px solid var(--faint);
   font-family: var(--serif); font-size: 17px; color: var(--body); }
 #editor img { max-width: 100%; height: auto; display: block; margin: 12px 0; }
-#editor a { color: var(--accent); }
+#editor a { color: var(--accent); cursor: pointer; }
 #editor p { margin: 0 0 10px; }
 .editrow { display: flex; align-items: center; gap: 14px; margin-top: 16px;
   padding-top: 16px; border-top: 1px solid var(--faint); }
@@ -321,6 +321,8 @@ function linkify(html) {
     }
     if (at) { out.append(n.data.slice(at)); n.replaceWith(out); }
   }
+  // every link, pasted ones included, opens in a new window
+  for (const a of tpl.content.querySelectorAll("a[href]")) { a.target = "_blank"; a.rel = "noopener"; }
   return tpl.innerHTML;
 }
 const when = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
