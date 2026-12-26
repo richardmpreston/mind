@@ -193,6 +193,10 @@ you edit it. Without that you would save the truncated stub over the real summar
 Notes' bodies and saved quotations are **not** edited this way — they are rich text and belong in the
 editor at the bottom of the item's page.
 
+Web addresses in that text (`http…` or `www.…`) become links in `clean()`, so on display, paste and
+save alike; old entries need no backfill. A click handler opens them, because a link inside editable
+text otherwise only places the cursor.
+
 The title is plain text, not a link, precisely so it can be edited. A page's source link lives on the
 small line beneath it, as `↗ domain`. This is not a style choice that can be reversed casually: a
 long press on a link raises Safari's own menu, which cannot be added to.

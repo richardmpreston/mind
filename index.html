@@ -296,10 +296,33 @@ let cat = null, t, current = null;
 let tagF = null;
 
 const esc = (s) => { const d = document.createElement("span"); d.textContent = s ?? ""; return d.innerHTML; };
-const clean = (html) => DOMPurify.sanitize(html, {
+const clean = (html) => linkify(DOMPurify.sanitize(html, {
   ALLOWED_TAGS: ["b","strong","i","em","blockquote","p","br","a","img","ul","ol","li","div","span"],
   ALLOWED_ATTR: ["href","src","alt","target","rel"],
-});
+}));
+// web addresses written as plain text become links; ones already linked are left alone
+function linkify(html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  const walk = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) if (!walk.currentNode.parentElement?.closest("a")) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const out = document.createDocumentFragment();
+    let at = 0;
+    for (const m of n.data.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"“”]+/gi)) {
+      // the full stop or bracket after an address belongs to the sentence
+      let u = m[0].replace(/[.,;:!?'’*\]]+$/, "");
+      if (!u.includes("(")) u = u.replace(/\).*$/, "");
+      const a = document.createElement("a");
+      a.href = /^http/i.test(u) ? u : "https://" + u;
+      a.textContent = u;
+      out.append(n.data.slice(at, m.index), a);
+      at = m.index + u.length;
+    }
+    if (at) { out.append(n.data.slice(at)); n.replaceWith(out); }
+  }
+  return tpl.innerHTML;
+}
 const when = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
@@ -594,6 +617,15 @@ document.querySelectorAll("#toolbar button").forEach(b => {
 // typing, pasting and the formatting buttons all fire input
 $("editor").addEventListener("input", () => { $("save").disabled = false; });
 
+// a link inside editable text only places the cursor, so open it ourselves —
+// unless the click is the end of selecting some text
+$("editor").addEventListener("click", (e) => {
+  const a = e.target.closest("a[href]");
+  if (!a || !getSelection().isCollapsed) return;
+  e.preventDefault();
+  window.open(a.href, "_blank", "noopener");
+});
+
 $("editor").addEventListener("paste", async (e) => {
   const items = [...(e.clipboardData?.items || [])];
   const image = items.find(i => i.type.startsWith("image/"));
@@ -619,6 +651,8 @@ $("editor").addEventListener("paste", async (e) => {
 $("save").onclick = async () => {
   const body_html = clean($("editor").innerHTML);
   const body_text = $("editor").innerText.trim();
+  // show addresses typed since it was opened as links too
+  if ($("editor").innerHTML !== body_html) $("editor").innerHTML = body_html;
   $("savemsg").textContent = "Saving…";
   if (current?.id) {
     const patch = { body_html, body_text };
