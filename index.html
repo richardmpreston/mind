@@ -13,13 +13,14 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,700;1,400;1,700&family=Fraunces:opsz,wght@9..144,400;9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg:#fff; --text:#111113; --body:#4a4a50; --muted:#6b6b70; --faint:#e6e6e8; --accent:#2b3ce0;
-  --serif:"Fraunces",Georgia,serif;
-  --sans:"Figtree",-apple-system,system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  /* Apple's own fonts: New York, San Francisco, SF Mono. The web fonts are for browsers that lack them */
+  --serif:ui-serif,"Fraunces",Georgia,serif;
+  --sans:-apple-system,system-ui,sans-serif;
+  --mono:ui-monospace,"IBM Plex Mono",monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg:#0e0e10; --text:#f0f0f2; --body:#a8a8b0; --muted:#8f8f98; --faint:#2a2a2e; --accent:#8f9cff; }
